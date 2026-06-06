@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>balljumper — Arcade 2D</title>
 <style>
   :root { --bg: #0e1326; }
@@ -10,31 +10,37 @@
   html, body {
     height: 100%;
     background: radial-gradient(circle at 50% 20%, #1a2347, var(--bg));
-    display: flex;
-    align-items: center;
-    justify-content: center;
     font-family: 'Trebuchet MS', system-ui, sans-serif;
     color: #fff;
     overflow: hidden;
+    overscroll-behavior: none;
   }
-  .frame { text-align: center; }
+  .frame {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px;
+    width: 100%; height: 100%; padding: 8px;
+  }
   h1 {
-    font-size: 22px;
-    letter-spacing: 3px;
-    margin-bottom: 10px;
+    font-size: 22px; letter-spacing: 3px; flex: none;
     text-transform: uppercase;
     color: #ffd27d;
     text-shadow: 0 2px 0 #b9772a;
   }
-  .stage { position: relative; width: 800px; height: 450px; }
+  .stage {
+    position: relative;
+    width: min(800px, 100vw);                                   /* fallback */
+    width: min(800px, 100vw, (100dvh - 96px) * 16 / 9);
+    aspect-ratio: 16 / 9;
+    flex: none;
+  }
   canvas {
+    width: 100%; height: 100%;
     background: #87d3ff;
     border-radius: 14px;
     box-shadow: 0 20px 50px rgba(0,0,0,.5), inset 0 0 0 3px rgba(255,255,255,.15);
     display: block;
-    image-rendering: pixelated;
   }
-  .hint { margin-top: 12px; font-size: 13px; opacity: .65; }
+  .hint { font-size: 13px; opacity: .65; flex: none; }
   .hint b { color: #ffd27d; }
 
   /* ---------- Overlays ---------- */
@@ -126,6 +132,61 @@
   .rank-row.me { outline: 1px solid #ffd27d; background: rgba(255,210,125,.12); }
   .empty { opacity: .5; font-size: 13px; padding: 14px; text-align: center; }
   .record { color: #7CFC98; font-weight: bold; margin: 2px 0 14px; font-size: 15px; }
+
+  /* ---------- Controles de toque (celular) ---------- */
+  .touch-controls { position: absolute; inset: 0; pointer-events: none; display: none; }
+  body.touch .touch-controls.on { display: block; }
+  .tc-btn {
+    position: absolute; bottom: 5%;
+    width: 64px; height: 64px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; font-weight: bold; color: #fff; line-height: 1;
+    background: rgba(20,25,45,.40);
+    border: 2px solid rgba(255,255,255,.45);
+    pointer-events: auto; user-select: none; -webkit-user-select: none;
+    touch-action: none; -webkit-tap-highlight-color: transparent;
+    backdrop-filter: blur(2px);
+  }
+  .tc-btn.pressed { background: rgba(255,210,125,.6); transform: scale(.93); }
+  #tcLeft  { left: 4%; }
+  #tcRight { left: calc(4% + 74px); }
+  #tcJump  {
+    right: 4%; width: 80px; height: 80px; font-size: 34px;
+    background: rgba(244,166,43,.42); border-color: rgba(255,210,125,.7);
+  }
+
+  /* ---------- Aviso de girar a tela ---------- */
+  #rotateScreen {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; text-align: center; padding: 30px; background: var(--bg);
+  }
+  body.touch.portrait #rotateScreen { display: flex; }
+  #rotateScreen .rot-emoji { font-size: 56px; animation: rot 1.8s ease-in-out infinite; }
+  #rotateScreen h2 { color: #ffd27d; font-size: 22px; }
+  #rotateScreen p { font-size: 15px; opacity: .75; max-width: 280px; }
+  @keyframes rot { 0%,100% { transform: rotate(-12deg); } 50% { transform: rotate(78deg); } }
+
+  /* Em qualquer touch, esconde a dica de teclado; o card pode rolar se faltar espaço */
+  body.touch .hint { display: none; }
+  .card { max-height: 92%; overflow-y: auto; }
+
+  /* Tela baixa (celular deitado): título menor, mais área pro jogo */
+  @media (max-height: 460px) {
+    h1 { font-size: 15px; }
+    .hint { display: none; }
+    .frame { gap: 4px; padding: 4px; }
+    .stage { width: min(800px, 100vw, (100dvh - 30px) * 16 / 9); }
+    .card { padding: 14px 16px; }
+    .card h2 { font-size: 19px; }
+    .card .sub { margin-bottom: 10px; }
+    .ranklist { max-height: 26vh; }
+    .swatches { gap: 7px; margin-bottom: 10px; }
+    .swatch { width: 26px; height: 26px; }
+    .tc-btn { width: 56px; height: 56px; font-size: 24px; }
+    #tcRight { left: calc(4% + 66px); }
+    #tcJump { width: 70px; height: 70px; }
+  }
 </style>
 </head>
 <body>
@@ -164,7 +225,22 @@
           </div>
         </div>
       </div>
+
+      <!-- Controles de toque (aparecem só no celular, durante a partida) -->
+      <div class="touch-controls" id="touchControls">
+        <div class="tc-btn" id="tcLeft">◀</div>
+        <div class="tc-btn" id="tcRight">▶</div>
+        <div class="tc-btn" id="tcJump">⤒</div>
+      </div>
     </div>
+
+    <!-- Aviso pra girar o celular -->
+    <div id="rotateScreen">
+      <div class="rot-emoji">📱</div>
+      <h2>Gire o celular</h2>
+      <p>O balljumper funciona melhor com a tela na horizontal (deitada).</p>
+    </div>
+
     <div class="hint">
       Mover: <b>← →</b> / <b>A D</b> &nbsp;·&nbsp; Pular: <b>Espaço</b> / <b>↑</b> / <b>W</b> &nbsp;·&nbsp; Reiniciar: <b>R</b>
     </div>
@@ -270,6 +346,39 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys[e.code] = false);
 
+// ---------- Controles de toque (celular) ----------
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+
+const touchControls = document.getElementById('touchControls');
+
+// Cada botão segura uma "tecla" enquanto o dedo está nele
+function bindHold(el, code) {
+  const press = e => { e.preventDefault(); keys[code] = true;  el.classList.add('pressed'); };
+  const release = e => { e.preventDefault(); keys[code] = false; el.classList.remove('pressed'); };
+  el.addEventListener('pointerdown', press);
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
+  el.addEventListener('pointerleave', release);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+bindHold(document.getElementById('tcLeft'),  'ArrowLeft');
+bindHold(document.getElementById('tcRight'), 'ArrowRight');
+bindHold(document.getElementById('tcJump'),  'Space');
+
+function updateTouchUI() {
+  touchControls.classList.toggle('on', gameState === 'playing');
+}
+
+// Mostra o aviso de girar quando o celular está na vertical
+function checkOrientation() {
+  const portrait = matchMedia('(orientation: portrait)').matches;
+  document.body.classList.toggle('portrait', portrait);
+}
+addEventListener('resize', checkOrientation);
+addEventListener('orientationchange', checkOrientation);
+checkOrientation();
+
 // ---------- Mundo / Nível ----------
 const GRAVITY = 0.6;
 const platforms = [
@@ -313,6 +422,7 @@ function startRun() {
   gameState = 'playing';
   startScreen.classList.remove('show');
   winScreen.classList.remove('show');
+  updateTouchUI();
 }
 
 function goToMenu() {
@@ -320,8 +430,8 @@ function goToMenu() {
   winScreen.classList.remove('show');
   renderRank(startRankEl, loadRanking());
   startScreen.classList.add('show');
-  nameInput.focus();
-  nameInput.select();
+  updateTouchUI();
+  if (!isTouch) { nameInput.focus(); nameInput.select(); }
 }
 
 function tryStartFromMenu() {
@@ -449,6 +559,7 @@ function winGame() {
   }
   renderRank(winRankEl, list, index);
   winScreen.classList.add('show');
+  updateTouchUI();
 }
 
 // ---------- Render ----------
@@ -594,7 +705,7 @@ function loop() {
 reset();                          // inicializa estado p/ o loop poder desenhar no menu
 buildSwatches();
 renderRank(startRankEl, loadRanking());
-nameInput.focus();
+if (!isTouch) nameInput.focus();  // no celular não abre o teclado sozinho
 loop();
 </script>
 </body>
